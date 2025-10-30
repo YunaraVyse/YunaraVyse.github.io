@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>똥피하기 게임</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(to bottom, #87CEEB, #98FB98);
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #87CEEB 0%, #87CEEB 70%, #98FB98 70%, #98FB98 100%);
+        }
+
+        #player {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: #FF6B6B;
+            border-radius: 50%;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: left 0.1s ease;
+            box-shadow: 0 0 10px rgba(255, 107, 107, 0.5);
+        }
+
+        .poop {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background: #8B4513;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            animation: fall linear;
+        }
+
+        @keyframes fall {
+            from {
+                top: -30px;
+            }
+            to {
+                top: 100vh;
+            }
+        }
+
+        #score {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+        }
+
+        #startScreen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        button {
+            background: #FF6B6B;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 10px;
+        }
+
+        button:hover {
+            background: #FF5252;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="startScreen">
+            <h1>💩 똥피하기 게임 💩</h1>
+            <p>좌우 화살표 키로 움직여서 똥을 피하세요!</p>
+            <button onclick="startGame()">게임 시작</button>
+        </div>
+
+        <div id="gameOver" style="display: none;">
+            <h2>게임 오버!</h2>
+            <p id="finalScore">점수: 0</p>
+            <button onclick="restartGame()">다시 시작</button>
+        </div>
+
+        <div id="score">점수: 0</div>
+        <div id="player"></div>
+        
+        <div class="controls">
+            <p>← → 키로 움직이기</p>
+        </div>
+    </div>
+
+    <script>
+        let gameRunning = false;
+        let score = 0;
+        let playerX = 50; // 퍼센트
+        let poopSpeed = 2;
+        let poopSpawnRate = 0.02;
+        let gameSpeed = 1;
+
+        const player = document.getElementById('player');
+        const scoreElement = document.getElementById('score');
+        const gameOverElement = document.getElementById('gameOver');
+        const startScreen = document.getElementById('startScreen');
+        const gameContainer = document.getElementById('gameContainer');
+
+        const startGame = () => { //화살표 함수 사용
+            gameRunning = true;
+            score = 0;
+            playerX = 50;
+            poopSpeed = 2;
+            poopSpawnRate = 0.02;
+            gameSpeed = 1;
+            
+            startScreen.style.display = 'none';
+            gameOverElement.style.display = 'none';
+            
+            // 기존 똥들 제거
+            document.querySelectorAll('.poop').forEach(poop => poop.remove());
+            
+            updateScore();
+            gameLoop();
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+
+            // 똥 생성
+            if (Math.random() < poopSpawnRate) {
+                createPoop();
+            }
+
+            // 똥들 이동
+            movePoops();
+
+            // 충돌 검사
+            checkCollisions();
+
+            // 게임 속도 증가 - 똥 개수만 증가
+            if (score > 0 && score % 30 === 0) {
+                poopSpawnRate += 0.005; // 똥 생성 빈도만 크게 증가
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        const createPoop = () => { //화살표 함수 사용
+            const poop = document.createElement('div');
+            poop.className = 'poop';
+            poop.style.left = Math.random() * (window.innerWidth - 30) + 'px';
+            poop.style.animationDuration = (3000 / poopSpeed) + 'ms';
+            gameContainer.appendChild(poop);
+
+            // 똥이 화면 밖으로 나가면 제거
+            setTimeout(() => {
+                if (poop.parentNode) {
+                    poop.remove();
+                }
+            }, 3000 / poopSpeed);
+        }
+
+        function movePoops() {
+            const poops = document.querySelectorAll('.poop');
+            poops.forEach(poop => {
+                const currentTop = parseInt(poop.style.top) || -30;
+                poop.style.top = (currentTop + poopSpeed) + 'px';
+            });
+        }
+
+        function checkCollisions() {
+            const playerRect = player.getBoundingClientRect();
+            const poops = document.querySelectorAll('.poop');
+
+            poops.forEach(poop => {
+                const poopRect = poop.getBoundingClientRect();
+                
+                if (playerRect.left < poopRect.right &&
+                    playerRect.right > poopRect.left &&
+                    playerRect.top < poopRect.bottom &&
+                    playerRect.bottom > poopRect.top) {
+                    gameOver();
+                }
+            });
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = `점수: ${score}`;
+            gameOverElement.style.display = 'block';
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function updateScore() {
+            scoreElement.textContent = `점수: ${score}`;
+            score++;
+        }
+
+        // 키보드 이벤트
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning) return;
+
+            if (e.key === 'ArrowLeft' && playerX > 5) {
+                playerX -= 3;
+                player.style.left = playerX + '%';
+            } else if (e.key === 'ArrowRight' && playerX < 95) {
+                playerX += 3;
+                player.style.left = playerX + '%';
+            }
+        });
+
+        // 점수 업데이트 (1초마다)
+        setInterval(() => {
+            if (gameRunning) {
+                updateScore();
+            }
+        }, 1000);
+    </script>
+</body>
+</html>
